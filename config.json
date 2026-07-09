@@ -1,0 +1,21 @@
+{
+    "cameraDeviceId": null,
+    "mirror": true,
+    "showHud": true,
+    "showMesh": false,
+    "currentEffect": "stipple",
+    "dotSize": 4.0,
+    "density": 0.85,
+    "inkColor": [0.0, 0.0, 0.0],
+    "paperColor": [1.0, 1.0, 1.0],
+    "ink1Color": [0.95, 0.2, 0.4],
+    "ink2Color": [0.1, 0.1, 0.4],
+    "angleOffset": 0.0,
+    "exposure": 1.2,
+    "contrast": 0.6,
+    "vignetteStrength": 0.3,
+    "grainAmount": 0.5,
+    "toneColor": [0.2, 0.4, 0.7],
+    "audioReactive": false,
+    "audioReactivity": 0.5
+}
