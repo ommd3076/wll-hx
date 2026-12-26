@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: server (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test tools
+        run: python -m pip install pytest
+      - name: Fetch vendor files
+        run: python scripts/fetch_vendor.py
+      - name: Server tests
+        run: python -m pytest -q tests/server
+
+  kiosk:
+    name: kiosk (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install shellcheck and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck systemd
+          python -m pip install pytest
+      - name: Syntax and lint
+        run: |
+          bash -n kiosk/start.sh
+          bash -n kiosk/install.sh
+          shellcheck kiosk/start.sh kiosk/install.sh
+      - name: Fetch vendor files
+        run: python scripts/fetch_vendor.py
+      - name: Installer dry run, twice
+        run: |
+          tmp="$(mktemp -d)"
+          WXLL_BROWSER=bash DESTDIR="$tmp" bash kiosk/install.sh --dry-run
+          WXLL_BROWSER=bash DESTDIR="$tmp" bash kiosk/install.sh --dry-run
+      - name: Unit file and launcher tests
+        run: python -m pytest -q tests/kiosk
+
+  page:
+    name: page (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Unit tests (node)
+        run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Fetch vendor files
+        run: python scripts/fetch_vendor.py
+      - name: Install browser test tools
+        run: |
+          python -m pip install -r requirements-dev.txt
+      - name: Install Chromium for Playwright (Linux)
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium for Playwright (Windows)
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+      - name: Browser tests
+        run: python -m pytest -q tests/browser

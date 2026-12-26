@@ -1,108 +1,29 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wxll.hx</title>
-<!-- MediaPipe library (loaded early for dynamic import fallback) -->
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.js" crossorigin="anonymous"></script>
-<style>
-*, *::before, *::after {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #000;
-    font-family: system-ui, -apple-system, sans-serif;
-}
-
-#app {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-/* Camera preview — hidden; used only as WebGL texture source */
-#video {
-    display: none;
-}
-
-/* Output canvas — fills viewport, maintains aspect ratio */
-#output {
-    width: 100vw;
-    height: 100vh;
-    object-fit: contain;
-    display: block;
-}
-
-/* Face mesh overlay canvas — same dimensions, stacked on top */
-#overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    object-fit: contain;
-    pointer-events: none;
-}
-
-/* Boot splash — hides until first frame renders */
-#splash {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: #0a0a0f;
-    color: #888;
-    font-family: 'SF Mono', 'Courier New', monospace;
-    font-size: 14px;
-    z-index: 999;
-    transition: opacity 0.4s ease;
-}
-#splash.hidden {
-    opacity: 0;
-    pointer-events: none;
-}
-#splash h1 {
-    font-size: 28px;
-    color: #fff;
-    margin-bottom: 12px;
-    font-weight: 300;
-    letter-spacing: 6px;
-}
-#splash .status {
-    color: #555;
-    font-size: 11px;
-}
-</style>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app/style.css">
 </head>
 <body>
-    <div id="app">
-        <video id="video" autoplay playsinline muted></video>
-        <canvas id="output"></canvas>
-        <canvas id="overlay"></canvas>
-    </div>
-
-    <div id="splash">
-        <h1>wxll.hx</h1>
-        <div id="splash-status" class="status">initializing…</div>
-        <button id="start-btn" style="
-            display:none; margin-top:20px; padding:10px 30px;
-            background:#2a2a3e; color:#fff; border:1px solid #555;
-            font-family:inherit; font-size:13px; cursor:pointer;
-            border-radius:4px;
-        ">Start Camera</button>
-    </div>
-
-    <script type="module" src="app.js"></script>
+<main id="stage" class="stage">
+  <canvas id="view" class="view" aria-label="Live print picture"></canvas>
+  <canvas id="mesh" class="view mesh" aria-hidden="true"></canvas>
+  <video id="source" class="source" autoplay muted playsinline aria-hidden="true"></video>
+  <div id="notices" class="notices" aria-live="polite"></div>
+  <ul id="readout" class="readout" hidden></ul>
+  <button id="open-panel" class="open-panel" type="button" aria-haspopup="dialog">Settings</button>
+  <section id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+    <header class="panel-head">
+      <h1 id="panel-title" tabindex="-1">wxll.hx settings</h1>
+      <button id="close-panel" class="button" type="button">Close</button>
+    </header>
+    <p class="panel-note">Changes are saved here and apply to every open window. Escape closes this panel.</p>
+    <div id="panel-body"></div>
+  </section>
+</main>
+<script type="module" src="/app/main.js"></script>
 </body>
+</html>

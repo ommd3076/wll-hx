@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "license": "Apache-2.0",
+  "notes": "Served only when a file is listed here and its size and SHA-256 match. Nothing is fetched at runtime. Fill vendor/files with: python scripts/fetch_vendor.py. Check with: python scripts/fetch_vendor.py --check.",
+  "sources": {
+    "tasks-vision": {
+      "package": "@mediapipe/tasks-vision",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "url": "https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.5.0.tgz",
+      "size": 19119284,
+      "integrity": "sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==",
+      "sha256": "a7c5ae711487d0d68b30d8d725d8fd468f89b3573a80d37d22879cab57db1350"
+    },
+    "face-landmarker-model": {
+      "package": "MediaPipe FaceLandmarker model, float16, version 1",
+      "license": "Apache-2.0",
+      "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+      "size": 3758596,
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+    }
+  },
+  "files": [
+    {
+      "path": "tasks-vision/vision_bundle.mjs",
+      "source": "tasks-vision",
+      "member": "package/vision_bundle.mjs",
+      "size": 168229,
+      "sha256": "841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e"
+    },
+    {
+      "path": "tasks-vision/wasm/vision_wasm_internal.js",
+      "source": "tasks-vision",
+      "member": "package/wasm/vision_wasm_internal.js",
+      "size": 345233,
+      "sha256": "67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4"
+    },
+    {
+      "path": "tasks-vision/wasm/vision_wasm_internal.wasm",
+      "source": "tasks-vision",
+      "member": "package/wasm/vision_wasm_internal.wasm",
+      "size": 13793926,
+      "sha256": "19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122"
+    },
+    {
+      "path": "tasks-vision/LICENSE",
+      "source": "tasks-vision",
+      "member": "package/LICENSE",
+      "size": 12331,
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    {
+      "path": "models/face_landmarker.task",
+      "source": "face-landmarker-model",
+      "size": 3758596,
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Fullscreen quad — all passes use this
+// Full-screen quad. Every pass uses this vertex shader.
 attribute vec2 a_position;
 attribute vec2 a_texCoord;
 

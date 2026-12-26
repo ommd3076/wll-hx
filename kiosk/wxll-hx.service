@@ -1,0 +1,38 @@
+# Template. kiosk/install.sh replaces the @...@ words before copying this file
+# to /etc/systemd/system/wxll-hx.service.
+#
+# Start order: after the desktop has started, so the display socket exists.
+# start.sh detects Wayland or X11 itself; DISPLAY is not set here so that
+# Wayland is detected too. XAUTHORITY is kept for X11 access.
+[Unit]
+Description=wxll.hx live visual instrument (kiosk)
+After=network.target graphical.target display-manager.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DEST@
+ExecStart=@DEST@/kiosk/start.sh
+Environment=WXLL_ROOT=@DEST@
+Environment=WXLL_PORT=@PORT@
+Environment=WXLL_STATE_DIR=@STATE_DIR@
+Environment=XDG_CACHE_HOME=@STATE_DIR@/cache
+Environment=XDG_CONFIG_HOME=@STATE_DIR@/config
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=XAUTHORITY=@HOME@/.Xauthority
+Restart=always
+RestartSec=2
+StartLimitIntervalSec=0
+TimeoutStopSec=15
+
+# PrivateTmp is deliberately not set: it would hide /tmp/.X11-unix, where the
+# X11 server socket lives, so an X11 session would be unreachable.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@STATE_DIR@
+
+[Install]
+WantedBy=graphical.target

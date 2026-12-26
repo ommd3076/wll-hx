@@ -1,0 +1,6 @@
+.venv*/
+vendor/files/
+*.db*
+__pycache__/
+.pytest_cache/
+node_modules/
