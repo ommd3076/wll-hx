@@ -35,7 +35,7 @@ def test_state_has_schema_settings_presets_and_vendor(live):
     keys = [item["key"] for item in body["schema"]]
     assert keys == list(defaults())
     effect = next(item for item in body["schema"] if item["key"] == "currentEffect")
-    assert effect["options"] == ["stipple", "risograph", "cyanotype"]
+    assert effect["options"] == ["stipple", "risograph", "cyanotype", "thermal"]
     assert body["vendor"]["status"] == "ok"
     assert body["vendor"]["files"] == []
 

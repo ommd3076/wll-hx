@@ -11,7 +11,7 @@ const map = indexSchema(schemaList);
 test('every registered effect is a valid module with a shader file', async () => {
     const effects = await loadEffects();
     assert.equal(effects.length, EFFECT_MODULES.length);
-    assert.deepEqual(effects.map((e) => e.name), ['stipple', 'risograph', 'cyanotype']);
+    assert.deepEqual(effects.map((e) => e.name), ['stipple', 'risograph', 'cyanotype', 'thermal']);
     for (const e of effects) {
         assert.equal(effectProblem(e), null, e.name);
         assert.ok(existsSync(new URL(`shaders/${e.fragment}`, root)), `${e.fragment} exists`);

@@ -14,6 +14,42 @@ const QUAD = new Float32Array([
     1, 1, 1, 1,
 ]);
 const STRIDE = 16;
+
+// Appended to every effect program. The effect's own main() is renamed to wxllEffectMain (see
+// _effectEntry), then this main() keeps the effect only inside the hand window and draws the plain
+// camera picture outside it. u_maskMode: 0 = whole picture is the effect (effectArea full),
+// 1 = window with a shape (exact edge test on display coordinates), 2 = window without a shape,
+// so the camera picture is shown everywhere.
+const WINDOW_TAIL = `
+#undef main
+uniform float u_maskMode;
+uniform vec2 u_q0;
+uniform vec2 u_q1;
+uniform vec2 u_q2;
+uniform vec2 u_q3;
+
+float wxllCross(vec2 a, vec2 b, vec2 p) {
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+}
+
+bool wxllInside(vec2 p) {
+    float c0 = wxllCross(u_q0, u_q1, p);
+    float c1 = wxllCross(u_q1, u_q2, p);
+    float c2 = wxllCross(u_q2, u_q3, p);
+    float c3 = wxllCross(u_q3, u_q0, p);
+    bool pos = c0 > 0.0 || c1 > 0.0 || c2 > 0.0 || c3 > 0.0;
+    bool neg = c0 < 0.0 || c1 < 0.0 || c2 < 0.0 || c3 < 0.0;
+    return !(pos && neg);
+}
+
+void main() {
+    wxllEffectMain();
+    if (u_maskMode > 0.5) {
+        bool inside = u_maskMode < 1.5 && wxllInside(v_texCoord);
+        if (!inside) gl_FragColor = texture2D(u_image, sourceUv());
+    }
+}
+`;
 const MAX_ERROR_LENGTH = 400;
 
 function shortError(text) {
@@ -163,7 +199,10 @@ export class Pipeline {
                 const reason = this.sources && this.sources.errors.get(effect.name);
                 throw new Error(reason || `the shader for ${effect.name} is not loaded`);
             }
-            entry = this._link(this.sources.vertex, `${this.sources.common}\n${text}`);
+            entry = this._link(
+                this.sources.vertex,
+                `${this.sources.common}\n#define main wxllEffectMain\n${text}\n${WINDOW_TAIL}`,
+            );
         } catch (err) {
             entry = { error: shortError(err.message) };
         }
@@ -254,6 +293,13 @@ export class Pipeline {
         this._set(entry, 'u_faceRadius', frame.face.radius);
         this._set(entry, 'u_faceConfidence', frame.face.confidence);
         this._set(entry, 'u_faceDetail', settings.faceDetail);
+        const mask = frame.mask || { mode: 0, quad: null };
+        this._set(entry, 'u_maskMode', mask.mode);
+        if (mask.quad) {
+            for (let i = 0; i < 4; i += 1) {
+                this._set(entry, `u_q${i}`, [mask.quad[i].x, mask.quad[i].y]);
+            }
+        }
         const own = effect.uniforms(settings, frame.mod || 0);
         for (const name of Object.keys(own)) this._set(entry, name, own[name]);
 

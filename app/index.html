@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>wxll.hx</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/app/style.css">
@@ -12,12 +13,53 @@
   <canvas id="view" class="view" aria-label="Live print picture"></canvas>
   <canvas id="mesh" class="view mesh" aria-hidden="true"></canvas>
   <video id="source" class="source" autoplay muted playsinline aria-hidden="true"></video>
+
+  <section id="gate" class="gate" aria-label="Start and problems" hidden>
+    <div class="gate-card" data-card="start" hidden>
+      <p class="brand">wxll.hx</p>
+      <h1 class="card-title">Start the camera</h1>
+      <p class="card-text">Your camera picture is drawn as a print on your graphics card. Pictures and sound stay on this computer.</p>
+      <button class="button primary" type="button" data-action="start">Start camera</button>
+    </div>
+
+    <div class="gate-card" data-card="refused" hidden>
+      <h2 class="card-title">Camera access is off</h2>
+      <p class="card-text">Allow the camera for this address in the browser's site settings, then press Try again.</p>
+      <button class="button primary" type="button" data-action="retry">Try again</button>
+    </div>
+
+    <div class="gate-card" data-card="no-camera" hidden>
+      <h2 class="card-title">No camera found</h2>
+      <p class="card-text">Connect a camera, or choose one in Settings, then press Try again.</p>
+      <button class="button primary" type="button" data-action="retry">Try again</button>
+    </div>
+
+    <div class="gate-card" data-card="busy" hidden>
+      <h2 class="card-title">Camera is in use</h2>
+      <p class="card-text">Another app is using the camera. Close that app, then press Try again.</p>
+      <button class="button primary" type="button" data-action="retry">Try again</button>
+    </div>
+
+    <div class="gate-card" data-card="graphics" hidden>
+      <h2 class="card-title">Graphics not available</h2>
+      <p class="card-text">Use a current Chrome or Edge with hardware acceleration turned on, then press Try again.</p>
+      <button class="button primary" type="button" data-action="reload">Try again</button>
+    </div>
+  </section>
+
   <div id="notices" class="notices" aria-live="polite"></div>
   <ul id="readout" class="readout" hidden></ul>
+
+  <aside id="hint" class="hint" aria-label="How to use" hidden>
+    <p><strong>Hold up both hands</strong>, thumb and index finger apart.</p>
+    <p class="keys"><kbd>Esc</kbd> settings, <kbd>H</kbd> readout, <kbd>M</kbd> face mesh, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> effect</p>
+  </aside>
+
   <button id="open-panel" class="open-panel" type="button" aria-haspopup="dialog">Settings</button>
+
   <section id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
     <header class="panel-head">
-      <h1 id="panel-title" tabindex="-1">wxll.hx settings</h1>
+      <h1 id="panel-title" tabindex="-1">Settings</h1>
       <button id="close-panel" class="button" type="button">Close</button>
     </header>
     <p class="panel-note">Changes are saved here and apply to every open window. Escape closes this panel.</p>

@@ -19,9 +19,20 @@ You need Python 3.11 or newer and a browser with WebGL (Chrome or Edge).
 
 On Windows, the settings are stored in `%LOCALAPPDATA%\wxll-hx`. On Linux they are stored in `~/.local/state/wxll-hx`.
 
+## Hand window
+
+Hold up both hands with the thumb tips (landmark 4) and index tips (landmark 8) visible. The four tips form a window. The index tips are paired with each other and the thumb tips with each other, and the order is changed only when the pairing would cross. Inside the window the chosen effect is drawn; outside it the plain camera picture is shown. The window follows the hands, stretches and tilts, and can become a very thin strip. When the hands are lost, the last window is kept for 300 ms, then the whole picture is the plain camera. With no hands, the picture is the plain camera.
+
+- `effectArea`: `window` (default) applies every effect only inside the window. `full` applies it to the whole picture, as before.
+- `handLines`: on by default. Shows thin white lines between the four corners, a thin green hand skeleton and small red dots on the landmarks.
+- `thermal` is a new effect: brightness is mapped to green, yellow, orange, red and magenta.
+- The mirror setting also mirrors the window, so it always sits on the same part of the picture as the hands.
+
+The hand model is `models/hand_landmarker.task` (MediaPipe HandLandmarker, float16, version 1). It is fetched with `python scripts/fetch_vendor.py` and pinned in `vendor/manifest.json` like the face model. If it is missing or changed, the page shows "Hand window off" and the camera picture is shown; every effect still works and face tracking is not affected.
+
 ## Vendor files and licence
 
-Face tracking uses `@mediapipe/tasks-vision` 1.5.0 and the MediaPipe FaceLandmarker model (float16, version 1). Both are pinned in `vendor/manifest.json` with an exact size and SHA-256 for each file. The tarball is checked against the registry's sha512 integrity value before anything is extracted.
+Face tracking uses `@mediapipe/tasks-vision` 1.5.0 and the MediaPipe FaceLandmarker model (float16, version 1). Hand tracking uses the MediaPipe HandLandmarker model (float16, version 1) from the same package. Both are pinned in `vendor/manifest.json` with an exact size and SHA-256 for each file. The tarball is checked against the registry's sha512 integrity value before anything is extracted.
 
 Run once, with internet access:
 
@@ -31,7 +42,7 @@ Check later, without internet:
 
     python scripts/fetch_vendor.py --check
 
-The files are written to `vendor/files/` (about 18 MB, ignored by git). Sizes: the bundle 168 KB, the wasm loader 345 KB, the wasm module 13.8 MB, the model 3.8 MB, and the licence text 12 KB.
+The files are written to `vendor/files/` (about 18 MB, ignored by git). Sizes: the bundle 168 KB, the wasm loader 345 KB, the wasm module 13.8 MB, the face model 3.8 MB, the hand model 7.8 MB, and the licence text 12 KB.
 
 Licence: `@mediapipe/tasks-vision` is Apache-2.0 (copied to `vendor/files/tasks-vision/LICENSE`). The manifest also records Apache-2.0 for the model; that value was taken from the MediaPipe distribution and not checked separately. Nothing is downloaded when the app runs. If a vendor file is missing or changed, the server refuses to serve it, the page shows "Face tracking off", and every effect still works.
 

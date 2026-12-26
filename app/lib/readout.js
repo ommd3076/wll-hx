@@ -1,10 +1,12 @@
 // Plain-words status lines for the readout (H) and the panel's status list.
 
 export const CAMERA_WORDS = {
+    idle: 'Camera not started.',
     starting: 'Camera starting.',
     running: 'Camera running.',
     'no-camera': 'No camera found.',
     refused: 'Camera refused.',
+    busy: 'Camera in use by another app.',
     lost: 'Camera lost. Trying again.',
 };
 

@@ -16,11 +16,27 @@ from support import ServerProcess, Picture, api, write_y4m
 FIXED_NOW = 1_700_000_000_000
 LOCAL_HOSTS = ("127.0.0.1",)
 
+# Graphics mode: WXLL_GRAPHICS=swiftshader or WXLL_GRAPHICS=d3d11 overrides the default.
+# Default on Windows is the GPU (d3d11); elsewhere (CI) software rendering (swiftshader).
+_GRAPHICS_ARGS = {
+    "swiftshader": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    "d3d11": ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"],
+}
+
+
+def graphics_args():
+    mode = os.environ.get("WXLL_GRAPHICS")
+    if mode is None:
+        mode = "d3d11" if os.name == "nt" else "swiftshader"
+    if mode not in _GRAPHICS_ARGS:
+        raise RuntimeError(f"WXLL_GRAPHICS must be one of {', '.join(_GRAPHICS_ARGS)}")
+    return list(_GRAPHICS_ARGS[mode])
+
+
 CHROME_ARGS = [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
+    *graphics_args(),
     "--autoplay-policy=no-user-gesture-required",
     "--mute-audio",
 ]
@@ -78,9 +94,12 @@ def server(tmp_path):
 class Session:
     """One page with its own context, a frozen clock, and recorded errors and requests."""
 
-    def __init__(self, browser, server, viewport, init_script, routes):
+    def __init__(self, browser, server, viewport, init_script, routes, permitted=True):
         self.server = server
         self.context = browser.new_context(viewport=viewport, device_scale_factor=1)
+        # With permission already granted the picture starts by itself; without it the Start card shows.
+        if permitted:
+            self.context.grant_permissions(["camera"], origin=server.url)
         self.page = self.context.new_page()
         self.console_errors = []
         self.page_errors = []
@@ -176,14 +195,14 @@ def open_page(browser, server):
     """
     sessions = []
 
-    def factory(settings=None, viewport=(640, 360), init_script=None, routes=None, path="/"):
+    def factory(settings=None, viewport=(640, 360), init_script=None, routes=None, path="/", permitted=True):
         if settings:
             status, state = api(server.url + "/api/state")
             merged = dict(state["settings"])
             merged.update(settings)
             status, out = api(server.url + "/api/settings", "PUT", {"revision": state["revision"], "settings": merged})
             assert status == 200, out
-        s = Session(browser, server, {"width": viewport[0], "height": viewport[1]}, init_script, routes)
+        s = Session(browser, server, {"width": viewport[0], "height": viewport[1]}, init_script, routes, permitted)
         sessions.append(s)
         s.goto(path)
         return s

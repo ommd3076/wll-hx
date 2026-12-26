@@ -3,10 +3,12 @@
 
 import { createRetry, backoffDelay, REFUSED_DELAY_MS } from './lib/retry.js';
 
-export const CAMERA_STATES = ['starting', 'running', 'no-camera', 'refused', 'lost'];
+export const CAMERA_STATES = ['idle', 'starting', 'running', 'no-camera', 'refused', 'busy', 'lost'];
 
 const REFUSED_ERRORS = new Set(['NotAllowedError', 'SecurityError']);
 const MISSING_ERRORS = new Set(['NotFoundError', 'OverconstrainedError', 'DevicesNotFoundError']);
+// The device exists but another app holds it, or the system cannot start the track.
+const BUSY_ERRORS = new Set(['NotReadableError', 'TrackStartError']);
 
 export class CameraManager {
     // video: the hidden <video> element that receives the stream.
@@ -15,7 +17,8 @@ export class CameraManager {
         this.getDeviceId = getDeviceId;
         this.onState = onState;
         this.media = mediaDevices;
-        this.state = 'starting';
+        // 'idle' until start() is called: the page waits for the Start camera button first.
+        this.state = 'idle';
         this.stream = null;
         this.attempts = 0;
         this.retry = createRetry({
@@ -40,6 +43,7 @@ export class CameraManager {
         if (this.media && this.media.addEventListener) {
             this.media.addEventListener('devicechange', this._onDeviceChange);
         }
+        this.setState('starting');
         this.retry.start();
     }
 
@@ -102,6 +106,8 @@ export class CameraManager {
                 this.setState('refused');
             } else if (MISSING_ERRORS.has(err.name)) {
                 this.setState('no-camera');
+            } else if (BUSY_ERRORS.has(err.name)) {
+                this.setState('busy');
             } else {
                 this.setState('lost');
             }

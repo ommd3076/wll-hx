@@ -1,174 +1,189 @@
 [
- {
-  "key": "cameraDeviceId",
-  "type": "device",
-  "default": null
- },
- {
-  "key": "mirror",
-  "type": "bool",
-  "default": true
- },
- {
-  "key": "showHud",
-  "type": "bool",
-  "default": false
- },
- {
-  "key": "showMesh",
-  "type": "bool",
-  "default": false
- },
- {
-  "key": "faceTracking",
-  "type": "bool",
-  "default": true
- },
- {
-  "key": "faceDetail",
-  "type": "number",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": 0.5
- },
- {
-  "key": "audioReactive",
-  "type": "bool",
-  "default": false
- },
- {
-  "key": "audioReactivity",
-  "type": "number",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": 0.5
- },
- {
-  "key": "currentEffect",
-  "type": "enum",
-  "default": "stipple",
-  "options": [
-   "stipple",
-   "risograph",
-   "cyanotype"
-  ]
- },
- {
-  "key": "dotSize",
-  "type": "number",
-  "min": 2,
-  "max": 24,
-  "step": 1,
-  "default": 4
- },
- {
-  "key": "density",
-  "type": "number",
-  "min": 0.1,
-  "max": 1.5,
-  "step": 0.01,
-  "default": 0.85
- },
- {
-  "key": "inkColor",
-  "type": "color3",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": [
-   0,
-   0,
-   0
-  ]
- },
- {
-  "key": "paperColor",
-  "type": "color3",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": [
-   1,
-   1,
-   1
-  ]
- },
- {
-  "key": "ink1Color",
-  "type": "color3",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": [
-   0.95,
-   0.2,
-   0.4
-  ]
- },
- {
-  "key": "ink2Color",
-  "type": "color3",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": [
-   0.1,
-   0.1,
-   0.4
-  ]
- },
- {
-  "key": "angleOffset",
-  "type": "number",
-  "min": -90,
-  "max": 90,
-  "step": 1,
-  "default": 0
- },
- {
-  "key": "exposure",
-  "type": "number",
-  "min": 0.2,
-  "max": 3,
-  "step": 0.01,
-  "default": 1.2
- },
- {
-  "key": "contrast",
-  "type": "number",
-  "min": 0,
-  "max": 2,
-  "step": 0.01,
-  "default": 0.6
- },
- {
-  "key": "vignetteStrength",
-  "type": "number",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": 0.3
- },
- {
-  "key": "grainAmount",
-  "type": "number",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": 0.5
- },
- {
-  "key": "toneColor",
-  "type": "color3",
-  "min": 0,
-  "max": 1,
-  "step": 0.01,
-  "default": [
-   0.2,
-   0.4,
-   0.7
-  ]
- }
+  {
+    "key": "cameraDeviceId",
+    "type": "device",
+    "default": null
+  },
+  {
+    "key": "mirror",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "key": "showHud",
+    "type": "bool",
+    "default": false
+  },
+  {
+    "key": "showMesh",
+    "type": "bool",
+    "default": false
+  },
+  {
+    "key": "handLines",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "key": "effectArea",
+    "type": "enum",
+    "default": "window",
+    "options": [
+      "window",
+      "full"
+    ]
+  },
+  {
+    "key": "faceTracking",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "key": "faceDetail",
+    "type": "number",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": 0.5
+  },
+  {
+    "key": "audioReactive",
+    "type": "bool",
+    "default": false
+  },
+  {
+    "key": "audioReactivity",
+    "type": "number",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": 0.5
+  },
+  {
+    "key": "currentEffect",
+    "type": "enum",
+    "default": "stipple",
+    "options": [
+      "stipple",
+      "risograph",
+      "cyanotype",
+      "thermal"
+    ]
+  },
+  {
+    "key": "dotSize",
+    "type": "number",
+    "min": 2,
+    "max": 24,
+    "step": 1,
+    "default": 4
+  },
+  {
+    "key": "density",
+    "type": "number",
+    "min": 0.1,
+    "max": 1.5,
+    "step": 0.01,
+    "default": 0.85
+  },
+  {
+    "key": "inkColor",
+    "type": "color3",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "paperColor",
+    "type": "color3",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "key": "ink1Color",
+    "type": "color3",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": [
+      0.95,
+      0.2,
+      0.4
+    ]
+  },
+  {
+    "key": "ink2Color",
+    "type": "color3",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": [
+      0.1,
+      0.1,
+      0.4
+    ]
+  },
+  {
+    "key": "angleOffset",
+    "type": "number",
+    "min": -90,
+    "max": 90,
+    "step": 1,
+    "default": 0
+  },
+  {
+    "key": "exposure",
+    "type": "number",
+    "min": 0.2,
+    "max": 3,
+    "step": 0.01,
+    "default": 1.2
+  },
+  {
+    "key": "contrast",
+    "type": "number",
+    "min": 0,
+    "max": 2,
+    "step": 0.01,
+    "default": 0.6
+  },
+  {
+    "key": "vignetteStrength",
+    "type": "number",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": 0.3
+  },
+  {
+    "key": "grainAmount",
+    "type": "number",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": 0.5
+  },
+  {
+    "key": "toneColor",
+    "type": "color3",
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "default": [
+      0.2,
+      0.4,
+      0.7
+    ]
+  }
 ]

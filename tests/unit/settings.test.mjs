@@ -7,9 +7,9 @@ const schemaList = JSON.parse(readFileSync(new URL('./fixtures/schema.json', imp
 const map = indexSchema(schemaList);
 
 test('the schema fixture has every key the page uses', () => {
-    assert.equal(map.size, 21);
+    assert.equal(map.size, 23);
     assert.equal(map.get('currentEffect').type, 'enum');
-    assert.deepEqual(map.get('currentEffect').options, ['stipple', 'risograph', 'cyanotype']);
+    assert.deepEqual(map.get('currentEffect').options, ['stipple', 'risograph', 'cyanotype', 'thermal']);
 });
 
 test('defaults from the schema match the server defaults', () => {

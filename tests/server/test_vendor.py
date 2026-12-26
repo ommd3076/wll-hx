@@ -140,6 +140,7 @@ def test_real_manifest_lists_the_pinned_files():
         "tasks-vision/wasm/vision_wasm_internal.wasm",
         "tasks-vision/LICENSE",
         "models/face_landmarker.task",
+        "models/hand_landmarker.task",
     }
 
 

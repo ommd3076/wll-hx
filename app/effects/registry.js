@@ -5,6 +5,7 @@ const EFFECT_MODULES = [
     './stipple.js',
     './risograph.js',
     './cyanotype.js',
+    './thermal.js',
 ];
 
 const KEYS_OK = /^[a-zA-Z][a-zA-Z0-9]*$/;

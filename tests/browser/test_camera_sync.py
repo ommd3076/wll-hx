@@ -36,12 +36,12 @@ def test_track_ended_leads_to_a_retry_and_a_picture_again(open_page):
 def test_camera_refused_shows_a_message_and_a_button_then_retries_slowly(open_page):
     s = open_page(init_script=camera_init(refuse=2), settings={"faceTracking": False})
     s.wait_for("window.__wxll.camera === 'refused'")
-    texts = s.wxll("notices")
-    assert any(t.startswith("Camera refused.") for t in texts), texts
-    assert s.evaluate("!!document.querySelector('.notice-action') && document.querySelector('.notice-action').textContent === 'Try again'")
+    assert s.wxll("card") == "refused"
+    assert s.evaluate("document.querySelector('[data-card=refused]').textContent.includes('Camera access is off')")
+    assert s.evaluate("document.querySelector('[data-card=refused] button').textContent === 'Try again'")
     s.pump(29000, 1)
     assert s.evaluate("window.__gum.calls") == 1, "retried too soon after a refusal"
-    click_text(s, ".notice-action", "Try again")
+    click_text(s, "[data-card=refused] button", "Try again")
     s.wait_for("window.__gum.calls === 2")
     s.wait_for("window.__wxll.camera === 'refused'")
     s.pump(31000, 1)

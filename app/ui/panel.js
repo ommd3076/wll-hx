@@ -1,8 +1,45 @@
-// Settings panel: a dialog with real labels. Built with DOM calls only, no markup from data.
-// Focus moves into the panel on open, stays inside while it is open (Tab), and returns to the
-// control that opened it on Escape or Close.
+// Settings panel: a dark side panel with grouped cards. Every control is made from the settings
+// schema, so a new setting appears here by its type; GROUP_OF says which card it goes in.
+// Built with DOM calls only, no markup from data. Focus moves into the panel on open, stays
+// inside while it is open (Tab), and returns to the control that opened it on Escape or Close.
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary';
+
+// Where each setting goes, and its order inside that card. Unlisted settings go to More.
+const PLACE = {
+    currentEffect: ['effect', 1],
+    effectArea: ['effect', 2],
+    handLines: ['hands', 1],
+    faceTracking: ['face', 1],
+    showMesh: ['face', 2],
+    faceDetail: ['face', 3],
+    audioReactive: ['sound', 1],
+    audioReactivity: ['sound', 2],
+    cameraDeviceId: ['camera', 1],
+    mirror: ['camera', 2],
+    showHud: ['more', 1],
+};
+
+// Plain words for settings that have no label of their own.
+const LABELS = {
+    currentEffect: 'Print effect',
+    effectArea: 'Effect area',
+    handLines: 'Draw lines between hands',
+    faceTracking: 'Track faces',
+    showMesh: 'Show the face mesh (M)',
+    faceDetail: 'Finer grain around the face',
+    audioReactive: 'React to sound from the microphone',
+    audioReactivity: 'Reaction strength',
+    cameraDeviceId: 'Camera',
+    mirror: 'Mirror the picture',
+    showHud: 'Show the readout (H)',
+};
+
+const OPTION_LABELS = {
+    effectArea: { window: 'Window', full: 'Whole picture' },
+};
+
+const AREA_HELP = 'Window: the effect shows only inside the frame your two hands make. Whole picture: the effect fills the picture.';
 
 function el(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -14,6 +51,12 @@ function el(tag, props = {}, children = []) {
     }
     for (const child of children) node.append(child);
     return node;
+}
+
+// "handLines" -> "Hand lines": a readable label for a setting nobody has named yet.
+function humanize(key) {
+    const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function hexFromRgb(rgb) {
@@ -32,6 +75,8 @@ function formatNumber(value, step) {
 export function mountPanel({ root, schema, effects, actions }) {
     const body = root.querySelector('#panel-body');
     const controls = new Map();
+    const effectByName = new Map(effects.map((e) => [e.name, e]));
+    const effectKeys = new Set(effects.flatMap((e) => e.controls.map((c) => c.key)));
     let opener = null;
     let effectSection = null;
     let presetList = null;
@@ -40,20 +85,60 @@ export function mountPanel({ root, schema, effects, actions }) {
     let deviceSelect = null;
     let settingsSnapshot = null;
     let confirmingDelete = null;
-    const effectByName = new Map(effects.map((e) => [e.name, e]));
+    const sections = {};
 
-    function group(title) {
-        const section = el('section', { className: 'group' });
-        section.append(el('h2', { text: title }));
+    function group(id, title, { details = false } = {}) {
+        const heading = el('h2', { id: `g-${id}`, className: 'group-title', text: title });
+        const section = details
+            ? el('details', { className: 'group more', id: `g-${id}-panel` }, [el('summary', { className: 'more-summary', text: title })])
+            : el('section', { className: 'group', id: `g-${id}-panel` }, [heading]);
+        if (!details) section.setAttribute('aria-labelledby', heading.id);
         body.append(section);
+        sections[id] = section;
         return section;
     }
 
-    function checkbox(parent, key, label) {
-        const input = el('input', { type: 'checkbox', id: `ctl-${key}` });
+    function labelFor(key, spec) {
+        return LABELS[key] || humanize(key);
+    }
+
+    function optionLabel(key, option) {
+        if (key === 'currentEffect') {
+            const effect = effectByName.get(option);
+            return effect ? effect.label : option;
+        }
+        const map = OPTION_LABELS[key] || {};
+        return map[option] || option;
+    }
+
+    function switchRow(parent, key, label) {
+        const input = el('input', { type: 'checkbox', id: `ctl-${key}`, className: 'switch', role: 'switch' });
         input.addEventListener('change', () => actions.update({ [key]: input.checked }));
         controls.set(key, input);
-        parent.append(el('div', { className: 'row check' }, [input, el('label', { htmlFor: input.id, text: label })]));
+        parent.append(el('label', { className: 'row switch-row', htmlFor: input.id }, [el('span', { className: 'row-text', text: label }), input]));
+    }
+
+    function segmented(parent, key, label, options, help = '') {
+        const fieldset = el('fieldset', { className: 'field' });
+        fieldset.append(el('legend', { className: 'field-label', text: label }));
+        const row = el('div', { className: 'seg' });
+        for (const option of options) {
+            const input = el('input', {
+                type: 'radio',
+                name: `seg-${key}`,
+                value: option,
+                id: `ctl-${key}-${option}`,
+                className: 'seg-input',
+            });
+            input.addEventListener('change', () => {
+                if (input.checked) actions.update({ [key]: option });
+            });
+            controls.set(`${key}-${option}`, input);
+            row.append(el('label', { className: 'seg-option' }, [input, el('span', { text: optionLabel(key, option) })]));
+        }
+        fieldset.append(row);
+        if (help) fieldset.append(el('p', { className: 'help', text: help }));
+        parent.append(fieldset);
     }
 
     function range(parent, key, label) {
@@ -74,7 +159,7 @@ export function mountPanel({ root, schema, effects, actions }) {
         controls.set(key, { input, output, spec });
         parent.append(
             el('div', { className: 'row slider' }, [
-                el('label', { htmlFor: input.id, text: label }),
+                el('label', { htmlFor: input.id, className: 'row-text', text: label }),
                 el('div', { className: 'slider-line' }, [input, output]),
             ]),
         );
@@ -84,47 +169,45 @@ export function mountPanel({ root, schema, effects, actions }) {
         const input = el('input', { type: 'color', id: `ctl-${key}` });
         input.addEventListener('input', () => actions.update({ [key]: rgbFromHex(input.value) }));
         controls.set(key, input);
-        parent.append(el('div', { className: 'row colour' }, [el('label', { htmlFor: input.id, text: label }), input]));
+        parent.append(el('div', { className: 'row colour' }, [el('label', { htmlFor: input.id, className: 'row-text', text: label }), input]));
     }
 
-    function buildCamera() {
-        const section = group('Camera');
+    function deviceRow(parent, label) {
         deviceSelect = el('select', { id: 'ctl-cameraDeviceId' });
         deviceSelect.addEventListener('change', () => {
             actions.update({ cameraDeviceId: deviceSelect.value === '' ? null : deviceSelect.value });
         });
         controls.set('cameraDeviceId', deviceSelect);
-        section.append(el('div', { className: 'row' }, [el('label', { htmlFor: deviceSelect.id, text: 'Camera' }), deviceSelect]));
-        checkbox(section, 'mirror', 'Mirror the picture');
-        checkbox(section, 'faceTracking', 'Track faces');
-        range(section, 'faceDetail', 'Finer grain around the face');
+        parent.append(el('div', { className: 'row' }, [el('label', { htmlFor: deviceSelect.id, className: 'row-text', text: label }), deviceSelect]));
     }
 
-    function buildEffect() {
-        const section = group('Effect');
-        const name = 'currentEffect';
-        const fieldset = el('fieldset', { className: 'choices' });
-        fieldset.append(el('legend', { text: 'Print effect' }));
-        const spec = schema.get(name);
-        for (const option of spec.options) {
-            const effect = effectByName.get(option);
-            const input = el('input', { type: 'radio', name, value: option, id: `ctl-effect-${option}` });
-            input.addEventListener('change', () => {
-                if (input.checked) actions.update({ currentEffect: option });
-            });
-            controls.set(`effect-${option}`, input);
-            fieldset.append(el('div', { className: 'row check' }, [input, el('label', { htmlFor: input.id, text: effect ? effect.label : option })]));
+    // One control for a schema setting, chosen by its type.
+    function addSetting(parent, key) {
+        const spec = schema.get(key);
+        if (!spec) return;
+        const label = labelFor(key, spec);
+        if (key === 'cameraDeviceId') {
+            deviceRow(parent, label);
+        } else if (key === 'currentEffect') {
+            segmented(parent, key, label, spec.options);
+        } else if (key === 'effectArea') {
+            segmented(parent, key, label, spec.options, AREA_HELP);
+        } else if (spec.type === 'bool') {
+            switchRow(parent, key, label);
+        } else if (spec.type === 'number') {
+            range(parent, key, label);
+        } else if (spec.type === 'enum') {
+            segmented(parent, key, label, spec.options);
+        } else if (spec.type === 'color3') {
+            colour(parent, key, label);
         }
-        section.append(fieldset);
-        effectSection = el('div', { className: 'effect-controls' });
-        section.append(effectSection);
     }
 
     function buildEffectControls(effectName) {
         effectSection.replaceChildren();
         const effect = effectByName.get(effectName);
         if (!effect) return;
-        effectSection.append(el('h3', { text: `${effect.label} settings` }));
+        effectSection.append(el('h3', { className: 'subhead', text: `${effect.label} settings` }));
         for (const c of effect.controls) {
             const spec = schema.get(c.key);
             if (!spec) continue;
@@ -133,48 +216,59 @@ export function mountPanel({ root, schema, effects, actions }) {
         }
     }
 
-    function buildAudio() {
-        const section = group('Sound');
-        checkbox(section, 'audioReactive', 'React to sound from the microphone');
-        range(section, 'audioReactivity', 'Reaction strength');
-    }
-
-    function buildDisplay() {
-        const section = group('Display');
-        checkbox(section, 'showHud', 'Show the readout (H)');
-        checkbox(section, 'showMesh', 'Show the face mesh (M)');
-    }
-
     function buildPresets() {
-        const section = group('Presets');
+        const section = group('presets', 'Presets');
         presetList = el('ul', { className: 'preset-list' });
-        section.append(presetList);
         const nameInput = el('input', { type: 'text', id: 'preset-name', maxLength: 40, autocomplete: 'off' });
         presetMessage = el('p', { className: 'message', role: 'status' });
         const saveBtn = el('button', { type: 'button', className: 'button', text: 'Save current settings as preset' });
         saveBtn.addEventListener('click', () => actions.savePreset(nameInput.value, presetMessage));
         section.append(
-            el('div', { className: 'row' }, [el('label', { htmlFor: nameInput.id, text: 'Preset name' }), nameInput]),
+            presetList,
+            el('div', { className: 'row' }, [el('label', { htmlFor: nameInput.id, className: 'row-text', text: 'Preset name' }), nameInput]),
             saveBtn,
             presetMessage,
         );
     }
 
-    function buildStatus() {
-        const section = group('Status');
+    function buildMore() {
+        const section = group('more', 'More', { details: true });
+        effectSection = el('div', { className: 'effect-controls' });
+        section.append(effectSection);
+        const display = el('div', { className: 'display-controls' });
+        display.append(el('h3', { className: 'subhead', text: 'Display' }));
+        section.append(display);
+        // Settings with no card of their own (not used by an effect) are listed here.
+        for (const key of schema.keys()) {
+            if (PLACE[key] && PLACE[key][0] === 'more') addSetting(display, key);
+            else if (!PLACE[key] && !effectKeys.has(key) && key !== 'cameraDeviceId') addSetting(display, key);
+        }
+        section.append(el('h3', { className: 'subhead', text: 'Status' }));
         statusList = el('ul', { className: 'status-list' });
         section.append(statusList);
+    }
+
+    function placedKeys(card) {
+        return [...schema.keys()]
+            .filter((key) => PLACE[key] && PLACE[key][0] === card)
+            .sort((a, b) => PLACE[a][1] - PLACE[b][1]);
     }
 
     function build() {
         body.replaceChildren();
         controls.clear();
-        buildCamera();
-        buildEffect();
-        buildAudio();
-        buildDisplay();
+        for (const key of Object.keys(sections)) delete sections[key];
+        const effect = group('effect', 'Effect');
+        const hands = group('hands', 'Hands');
+        const face = group('face', 'Face');
+        const sound = group('sound', 'Sound');
         buildPresets();
-        buildStatus();
+        const camera = group('camera', 'Camera');
+        const cards = { effect, hands, face, sound, camera };
+        for (const card of Object.keys(cards)) {
+            for (const key of placedKeys(card)) addSetting(cards[card], key);
+        }
+        buildMore();
     }
 
     function setInput(key, value) {
@@ -198,16 +292,12 @@ export function mountPanel({ root, schema, effects, actions }) {
     }
 
     function syncValues(settings) {
-        for (const key of ['mirror', 'faceTracking', 'faceDetail', 'audioReactive', 'audioReactivity', 'showHud', 'showMesh', 'cameraDeviceId']) {
-            setInput(key, settings[key]);
-        }
-        for (const e of effects) {
-            for (const c of e.controls) {
-                if (controls.has(c.key)) setInput(c.key, settings[c.key]);
+        for (const [key, spec] of schema) {
+            if (spec.type === 'enum') {
+                for (const option of spec.options) setInput(`${key}-${option}`, settings[key] === option);
+            } else {
+                setInput(key, settings[key]);
             }
-        }
-        for (const option of schema.get('currentEffect').options) {
-            setInput(`effect-${option}`, settings.currentEffect === option);
         }
     }
 
@@ -231,7 +321,7 @@ export function mountPanel({ root, schema, effects, actions }) {
         for (const preset of presets) {
             const li = el('li', { className: 'preset' });
             if (confirmingDelete === preset.name) {
-                li.append(el('span', { text: `Delete preset ${preset.name}?` }));
+                li.append(el('span', { className: 'preset-name', text: `Delete preset ${preset.name}?` }));
                 const yes = el('button', { type: 'button', className: 'button danger', text: 'Delete' });
                 yes.addEventListener('click', () => {
                     confirmingDelete = null;

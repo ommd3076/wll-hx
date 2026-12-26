@@ -207,7 +207,7 @@ class Store:
             except BaseException:
                 _rollback(conn)
                 raise
-            return {"revision": row[0], "settings": json.loads(row[1]), "presets": presets}
+            return {"revision": row[0], "settings": schema.upgrade_stored(json.loads(row[1])), "presets": presets}
 
         return self._run(work)
 
@@ -220,7 +220,7 @@ class Store:
             ).fetchone()
             if row is None:
                 raise NotFound("no such preset")
-            return {"name": name, "revision": row[0], "updated_at": row[2], "settings": json.loads(row[1])}
+            return {"name": name, "revision": row[0], "updated_at": row[2], "settings": schema.upgrade_stored(json.loads(row[1]))}
 
         return self._run(work)
 
@@ -239,7 +239,7 @@ class Store:
             if row[0] != revision:
                 raise Conflict(
                     "the settings changed in another window",
-                    {"revision": row[0], "settings": json.loads(row[1])},
+                    {"revision": row[0], "settings": schema.upgrade_stored(json.loads(row[1]))},
                 )
             new_revision = row[0] + 1
             conn.execute(
@@ -301,7 +301,7 @@ class Store:
             if srow[0] != revision:
                 raise Conflict(
                     "the settings changed in another window",
-                    {"revision": srow[0], "settings": json.loads(srow[1])},
+                    {"revision": srow[0], "settings": schema.upgrade_stored(json.loads(srow[1]))},
                 )
             prow = conn.execute("SELECT data FROM presets WHERE name = ?", (name,)).fetchone()
             if prow is None:
@@ -313,7 +313,7 @@ class Store:
             )
             faults.hit("apply.before_commit")
             conn.execute("COMMIT")
-            return {"revision": new_revision, "settings": json.loads(prow[0])}
+            return {"revision": new_revision, "settings": schema.upgrade_stored(json.loads(prow[0]))}
 
         return self._run(work)
 

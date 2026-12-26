@@ -148,7 +148,10 @@ def test_layout_has_no_horizontal_scroll_and_touch_targets_are_44_px_at_375_and_
 def test_missing_webgl_says_so_and_the_panel_still_works(open_page):
     s = open_page(init_script=no_webgl_init(), settings={"faceTracking": False})
     s.wait_for("window.__wxll.webgl === false && window.__wxll.camera === 'running'")
-    assert "WebGL is not available on this device." in notices(s)
+    assert s.wxll("card") == "graphics"
+    assert s.evaluate("document.querySelector('.status-list').textContent.includes('WebGL is not available on this device.')")
+    assert s.evaluate("document.querySelector('[data-card=graphics]').textContent.includes('Graphics not available')")
+    assert s.evaluate("document.querySelector('[data-card=graphics]').hidden === false")
     s.evaluate("document.getElementById('open-panel').click()")
     s.wait_for("!document.getElementById('panel').hidden")
     assert s.evaluate("document.querySelectorAll('#panel .preset-list').length") == 1

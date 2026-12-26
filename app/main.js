@@ -7,6 +7,7 @@ import { createSettingsSync } from './lib/saver.js';
 import { backoffDelay } from './lib/retry.js';
 import { canvasBacking, fitRect } from './lib/letterbox.js';
 import { faceUniforms, meshPoint } from './lib/face-math.js';
+import { cornersFromHands, HAND_CONNECTIONS, QuadHold, smoothQuad, toDisplayQuad } from './lib/hand-window.js';
 import { modulation } from './lib/audio-math.js';
 import { cleanPresetName } from './lib/presets.js';
 import { statusLines } from './lib/readout.js';
@@ -15,9 +16,11 @@ import { Pipeline, GlUnavailableError } from './gl/pipeline.js';
 import { loadShaderSources } from './gl/sources.js';
 import { CameraManager } from './camera.js';
 import { FaceTracker } from './face.js';
+import { HandTracker } from './hands.js';
 import { Microphone } from './audio.js';
 import { createNotices } from './ui/notices.js';
 import { mountPanel } from './ui/panel.js';
+import { createGate, createHint } from './ui/gate.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -32,8 +35,10 @@ const els = {
 };
 
 const live = {
-    camera: 'starting',
+    camera: 'idle',
+    graphics: true,
     face: 'off',
+    hands: 'off',
     audio: 'off',
     contextLost: false,
     effectError: null,
@@ -43,6 +48,12 @@ const live = {
 };
 
 const notices = createNotices($('notices'));
+const gate = createGate($('gate'), {
+    onStart: () => startCamera(),
+    onTryAgain: () => camera.tryAgain(),
+    onReload: () => location.reload(),
+});
+const hint = createHint($('hint'));
 let store = null;
 let schema = null;
 let effects = [];
@@ -50,6 +61,10 @@ let effectByName = new Map();
 let pipeline = null;
 let camera = null;
 let face = null;
+let hands = null;
+const quadHold = new QuadHold();
+let shape = null;
+let handPoints = null;
 let mic = null;
 let panel = null;
 let lastSettings = null;
@@ -79,15 +94,11 @@ function currentEffect() {
 function refreshNotices() {
     const s = store.settings;
     const cam = live.camera;
+    // Refusals, a missing camera, a busy camera and a missing graphics card have their own cards.
     if (cam === 'running') notices.clear('camera');
     else if (cam === 'starting') notices.set('camera', 'Starting the camera.');
-    else if (cam === 'no-camera') notices.set('camera', 'No camera found. Still looking.');
-    else if (cam === 'refused') {
-        notices.set('camera', 'Camera refused. Allow the camera for this page, then press Try again.', {
-            label: 'Try again',
-            run: () => camera.tryAgain(),
-        });
-    } else if (cam === 'lost') notices.set('camera', 'Camera lost. Trying again.');
+    else if (cam === 'lost') notices.set('camera', 'Camera lost. Trying again.');
+    else notices.clear('camera');
 
     if (live.contextLost) notices.set('lost', 'Graphics reset. Restoring the picture.');
     else notices.clear('lost');
@@ -98,10 +109,40 @@ function refreshNotices() {
     if (s.faceTracking && live.face === 'off') notices.set('face', 'Face tracking off');
     else notices.clear('face');
 
+    if (live.hands === 'missing') notices.set('hands', 'Hand window off: the hand model is missing or changed. Run scripts/fetch_vendor.py.');
+    else notices.clear('hands');
+
     if (s.audioReactive && live.audio === 'off') notices.set('audio', 'Audio off');
     else notices.clear('audio');
 
+    refreshGate();
     renderStatus();
+}
+
+// Chooses the one start or error card to show. Graphics comes first: nothing works without it.
+function refreshGate() {
+    let card = null;
+    if (!live.graphics) card = 'graphics';
+    else if (live.camera === 'idle') card = 'start';
+    else if (live.camera === 'refused') card = 'refused';
+    else if (live.camera === 'no-camera') card = 'no-camera';
+    else if (live.camera === 'busy') card = 'busy';
+    gate.show(card);
+    els.stage.classList.toggle('gate-open', card !== null);
+}
+
+function startCamera() {
+    camera.start();
+}
+
+// True when the browser already has permission, so the picture can start without a button.
+async function cameraPermitted() {
+    try {
+        const status = await navigator.permissions.query({ name: 'camera' });
+        return status.state === 'granted';
+    } catch (_err) {
+        return false;
+    }
 }
 
 function facts() {
@@ -177,13 +218,60 @@ function resizeCanvases() {
 
 function drawMesh(rect, settings) {
     const ctx = els.mesh.getContext('2d');
-    ctx.clearRect(0, 0, els.mesh.width, els.mesh.height);
     if (!settings.showMesh || !face.points || !rect) return;
     ctx.fillStyle = '#9b2c1d';
     for (const p of face.points) {
         const q = meshPoint(p, rect, settings.mirror);
         ctx.fillRect(Math.round(q.x) - 1, Math.round(q.y) - 1, 3, 3);
     }
+}
+
+// Thin white lines between the window corners, a thin green hand skeleton and small red dots.
+function drawHandLines(rect, settings) {
+    const ctx = els.mesh.getContext('2d');
+    if (!settings.handLines || !rect) return;
+    if (shape) {
+        const corners = shape.map((p) => meshPoint(p, rect, settings.mirror));
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+        ctx.closePath();
+        ctx.stroke();
+    }
+    if (!handPoints) return;
+    ctx.strokeStyle = 'rgba(80, 220, 120, 0.8)';
+    ctx.lineWidth = 1;
+    for (const hand of handPoints) {
+        ctx.beginPath();
+        for (const [a, b] of HAND_CONNECTIONS) {
+            if (!hand[a] || !hand[b]) continue;
+            const p = meshPoint(hand[a], rect, settings.mirror);
+            const q = meshPoint(hand[b], rect, settings.mirror);
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#e5484d';
+        for (const point of hand) {
+            const q = meshPoint(point, rect, settings.mirror);
+            ctx.beginPath();
+            ctx.arc(q.x, q.y, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+}
+
+// Works out the window for this frame: hands seen now, held for 300 ms, lightly smoothed.
+function updateWindow(video, now, s) {
+    const seen = hands ? hands.update(video, now) : null;
+    handPoints = seen && seen.length > 0 ? seen : null;
+    const raw = seen && seen.length >= 2 ? cornersFromHands(seen[0], seen[1]) : null;
+    const held = quadHold.update(raw, now);
+    shape = held ? smoothQuad(shape, held, 0.6) : null;
+    if (s.effectArea === 'full') return { mode: 0, quad: null };
+    if (!shape) return { mode: 2, quad: null };
+    return { mode: 1, quad: toDisplayQuad(shape, s.mirror) };
 }
 
 function frame(now) {
@@ -193,6 +281,7 @@ function frame(now) {
     const video = els.source;
     const aspect = video.videoWidth > 0 ? video.videoWidth / video.videoHeight : 16 / 9;
     const tracked = face.update(video, now, aspect);
+    const mask = updateWindow(video, now, s);
     const level = mic.connected ? mic.sample() : 0;
     const mod = modulation({ on: s.audioReactive, connected: mic.connected, reactivity: s.audioReactivity, level });
     const result = pipeline.draw({
@@ -203,6 +292,7 @@ function frame(now) {
         mirror: s.mirror,
         now,
         face: faceUniforms(tracked, s.mirror),
+        mask,
     });
     if (result.error) {
         if (live.effectError !== result.error) {
@@ -213,7 +303,11 @@ function frame(now) {
         live.effectError = null;
         refreshNotices();
     }
-    drawMesh(result.drawn ? result.rect : null, s);
+    const ctx = els.mesh.getContext('2d');
+    ctx.clearRect(0, 0, els.mesh.width, els.mesh.height);
+    const rect = result.drawn ? result.rect : null;
+    drawMesh(rect, s);
+    drawHandLines(rect, s);
     if (now - lastReadoutAt > 500) {
         lastReadoutAt = now;
         renderStatus();
@@ -417,8 +511,17 @@ function exposeReadOnlyState() {
         get notices() { return notices.texts(); },
         get effectError() { return live.effectError; },
         get canvas() { return { w: els.view.width, h: els.view.height }; },
+        get card() { return gate.current(); },
     });
     Object.defineProperty(window, '__wxll', { value: view, writable: false, configurable: false, enumerable: false });
+    // Test hook for hand points. Takes two hands of 21 {x, y} landmarks (picture space, 0 to 1),
+    // or null to go back to the camera. Used only by the browser tests.
+    Object.defineProperty(window, '__wxllTestHookSetHandPoints', {
+        value: (value) => hands.setTestHands(value),
+        writable: false,
+        configurable: false,
+        enumerable: false,
+    });
 }
 
 async function boot() {
@@ -483,7 +586,7 @@ async function boot() {
     } catch (err) {
         if (!(err instanceof GlUnavailableError)) throw err;
         pipeline = { gl: null, frames: 0, contextLosses: 0, draw: () => ({ drawn: false }) };
-        notices.set('webgl', 'WebGL is not available on this device.');
+        live.graphics = false;
     }
 
     camera = new CameraManager({
@@ -491,6 +594,7 @@ async function boot() {
         getDeviceId: () => store.settings.cameraDeviceId,
         onState(s) {
             live.camera = s;
+            if (s === 'running') hint.showOnce();
             refreshNotices();
         },
     });
@@ -498,6 +602,13 @@ async function boot() {
     face = new FaceTracker({
         onState(s) {
             live.face = s;
+            refreshNotices();
+        },
+    });
+
+    hands = new HandTracker({
+        onState(s) {
+            live.hands = s;
             refreshNotices();
         },
     });
@@ -511,8 +622,9 @@ async function boot() {
 
     wireInput();
     exposeReadOnlyState();
-    camera.start();
+    if (await cameraPermitted()) startCamera();
     if (store.settings.faceTracking) startFace();
+    hands.start(state.vendor);
     if (store.settings.audioReactive) mic.enable();
     refreshNotices();
     refreshDevices();

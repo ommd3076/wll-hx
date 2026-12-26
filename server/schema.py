@@ -7,7 +7,8 @@ import math
 
 SCHEMA_VERSION = 1
 MAX_DEVICE_ID_LENGTH = 256
-EFFECTS = ("stipple", "risograph", "cyanotype")
+EFFECTS = ("stipple", "risograph", "cyanotype", "thermal")
+EFFECT_AREAS = ("window", "full")
 
 
 def _bool(default):
@@ -28,6 +29,8 @@ SETTINGS = {
     "mirror": _bool(True),
     "showHud": _bool(False),
     "showMesh": _bool(False),
+    "handLines": _bool(True),
+    "effectArea": {"type": "enum", "options": list(EFFECT_AREAS), "default": "window"},
     "faceTracking": _bool(True),
     "faceDetail": _number(0, 1, 0.01, 0.5),
     "audioReactive": _bool(False),
@@ -72,6 +75,21 @@ def schema_list():
         if spec["type"] == "color3":
             item["default"] = list(spec["default"])
         out.append(item)
+    return out
+
+
+def upgrade_stored(data):
+    """Fill settings added after a value was saved with their defaults.
+
+    Only missing known keys are added. Values already stored are left as they are and
+    still go through validate_settings. Unknown keys are not touched here.
+    """
+    if not isinstance(data, dict):
+        raise ValidationError("settings must be an object")
+    out = dict(data)
+    for key, value in defaults().items():
+        if key not in out:
+            out[key] = value
     return out
 
 
