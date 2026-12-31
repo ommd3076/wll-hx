@@ -164,7 +164,15 @@ def fetch_source(name, source, wanted, workdir):
                     raise FetchError(f"{item['member']} is not in the package") from exc
                 if not member.isreg():
                     raise FetchError(f"{item['member']} is not a regular file")
-                data = archive.extractfile(member).read()
+                if member.size != item["size"]:
+                    raise FetchError(f"{item['member']} is {member.size} bytes, the manifest says {item['size']}")
+                extracted = archive.extractfile(member)
+                if extracted is None:
+                    raise FetchError(f"{item['member']} could not be read from the package")
+                with extracted:
+                    data = extracted.read(item["size"] + 1)
+                if len(data) != item["size"]:
+                    raise FetchError(f"{item['member']} exceeded the manifest size {item['size']}")
         else:
             data = downloaded.read_bytes()
         write_verified(target, data, item["size"], item["sha256"])

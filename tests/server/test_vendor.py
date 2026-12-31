@@ -213,3 +213,50 @@ def test_fetch_check_mode_reports_the_repo_state_without_network():
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "vendor files complete" not in result.stderr
+
+
+def test_vendor_resolve_refuses_symlink_outside_files_dir(tmp_path):
+    from server.vendor import Verifier
+
+    files_dir = tmp_path / "files"
+    files_dir.mkdir()
+    outside = tmp_path / "secret.js"
+    outside.write_bytes(CONTENT)
+    link = files_dir / "escape.js"
+    try:
+        os.symlink(outside, link)
+    except OSError:
+        pytest.skip("symlinks require elevated privileges on this OS")
+
+    digest = __import__("hashlib").sha256(CONTENT).hexdigest()
+    verifier = Verifier({"escape.js": {"size": len(CONTENT), "sha256": digest}}, files_dir=files_dir)
+    assert verifier.resolve_path("escape.js") is None
+    assert verifier.check("escape.js") == "missing"
+
+
+def test_fetch_source_rejects_oversized_tar_member(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import tarfile
+
+    payload = b"x" * 64
+    archive_buf = io.BytesIO()
+    with tarfile.open(fileobj=archive_buf, mode="w:gz") as tar:
+        info = tarfile.TarInfo(name="pkg/tool.js")
+        info.size = len(payload)
+        tar.addfile(info, io.BytesIO(payload))
+    raw_tar = archive_buf.getvalue()
+    sha256_hex = hashlib.sha256(raw_tar).hexdigest()
+    sha512_hex = hashlib.sha512(raw_tar).hexdigest()
+
+    def fake_download(url, size, target):
+        Path(target).write_bytes(raw_tar)
+        return sha256_hex, sha512_hex
+
+    monkeypatch.setattr(fetch_vendor, "download", fake_download)
+    monkeypatch.setattr(fetch_vendor, "FILES_DIR", tmp_path / "out")
+
+    source = {"url": "https://example.invalid/pkg.tgz", "size": len(raw_tar), "sha256": sha256_hex}
+    wanted = [{"path": "lib/tool.js", "member": "pkg/tool.js", "size": 10, "sha256": "0" * 64}]
+    with pytest.raises(fetch_vendor.FetchError, match="bytes, the manifest says 10"):
+        fetch_vendor.fetch_source("pkg", source, wanted, tmp_path)
