@@ -287,8 +287,8 @@ class Handler(BaseHTTPRequestHandler):
             raise HttpError(404, "not found")
         if verifier.check(rel) != "ok":
             raise HttpError(503, "the vendor file is missing or changed")
-        target = verifier.files_dir.joinpath(*rel.split("/"))
-        if not target.is_file():
+        target = verifier.resolve_path(rel)
+        if target is None:
             raise HttpError(503, "the vendor file is missing or changed")
         return self._file_answer(target, "vendor")
 

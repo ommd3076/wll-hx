@@ -78,10 +78,25 @@ class Verifier:
         self._cache = {}
         self._lock = threading.Lock()
 
+    def resolve_path(self, rel):
+        """Return the resolved file path inside files_dir, or None if missing or escaping files_dir."""
+        if not is_safe_relative(rel):
+            return None
+        root = self.files_dir.resolve()
+        candidate = self.files_dir.joinpath(*rel.split("/"))
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(root)
+        except (OSError, ValueError):
+            return None
+        return resolved if resolved.is_file() else None
+
     def check(self, rel):
         """Return "ok", "missing" or "tampered" for one manifest path."""
         entry = self.entries[rel]
-        target = self.files_dir.joinpath(*rel.split("/"))
+        target = self.resolve_path(rel)
+        if target is None:
+            return "missing"
         try:
             st = os.stat(target)
         except OSError:
